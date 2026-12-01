@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import io.ktor.client.HttpClient
+import io.ktor.client.request.header
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsBytes
 import kotlinx.coroutines.Dispatchers
@@ -19,6 +20,7 @@ import kotlinx.coroutines.withContext
 import net.coolshell.poite.shared.core.image.ImageDiskCache
 import net.coolshell.poite.shared.core.image.decodeImageBitmap
 import org.koin.compose.koinInject
+import net.coolshell.poite.shared.feature.summary.data.BiliSumSettings
 
 private val memoryCache = mutableMapOf<String, ImageBitmap>()
 
@@ -33,27 +35,36 @@ fun NetworkImage(
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop,
 ) {
-    val client = koinInject<HttpClient>()
-    var bitmap by remember(url) { mutableStateOf<ImageBitmap?>(memoryCache[url]) }
+    val settings = koinInject<BiliSumSettings>()
+    val config = settings.state.value
+    val resolvedUrl = if (url.startsWith("/") && config.configured) config.serverUrl + url else url
+    val client = if (resolvedUrl.startsWith(config.serverUrl) && config.configured) {
+        remember(config.serverUrl, config.token) { net.coolshell.poite.shared.feature.summary.data.createBiliSumClient() }
+    } else koinInject<HttpClient>()
+    var bitmap by remember(resolvedUrl) { mutableStateOf<ImageBitmap?>(memoryCache[resolvedUrl]) }
 
-    LaunchedEffect(url) {
+    LaunchedEffect(resolvedUrl) {
         if (bitmap != null) return@LaunchedEffect
 
-        ImageDiskCache.cachedPath(url)?.let { path ->
+        ImageDiskCache.cachedPath(resolvedUrl)?.let { path ->
             val cached = withContext(Dispatchers.Default) { decodeImageBitmap(path) }
             if (cached != null) {
-                memoryCache[url] = cached
+                memoryCache[resolvedUrl] = cached
                 bitmap = cached
                 return@LaunchedEffect
             }
         }
 
         runCatching {
-            val bytes = client.get(url).bodyAsBytes()
-            val path = ImageDiskCache.save(url, bytes)
+            val bytes = client.get(resolvedUrl) {
+                if (resolvedUrl.startsWith(config.serverUrl) && config.token.isNotBlank()) {
+                    header("Authorization", "Bearer ${config.token}")
+                }
+            }.bodyAsBytes()
+            val path = ImageDiskCache.save(resolvedUrl, bytes)
             val decoded = withContext(Dispatchers.Default) { decodeImageBitmap(path) }
             if (decoded != null) {
-                memoryCache[url] = decoded
+                memoryCache[resolvedUrl] = decoded
                 bitmap = decoded
             }
         }

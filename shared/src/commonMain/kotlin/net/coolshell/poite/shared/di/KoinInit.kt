@@ -12,6 +12,9 @@ import net.coolshell.poite.shared.core.network.mock.MockController
 import net.coolshell.poite.shared.core.storage.StorageManager
 import net.coolshell.poite.shared.core.storage.StorageFaultController
 import net.coolshell.poite.shared.core.theme.ThemeController
+import net.coolshell.poite.shared.feature.summary.data.BiliSumApi
+import net.coolshell.poite.shared.feature.summary.data.BiliSumSettings
+import net.coolshell.poite.shared.feature.summary.data.createBiliSumClient
 import net.coolshell.poite.shared.feature.splash.di.splashModule
 import net.coolshell.poite.shared.feature.theme.di.themeModule
 import net.coolshell.poite.shared.core.tracking.PostHogTracker
@@ -39,6 +42,9 @@ val coreModule = module {
     single<MemoryCache> { Cache4kMemoryCache() }
     single<Tracker> { PostHogTracker() }
     single { createHttpClient() }
+    single { BiliSumSettings(get()) }
+    single { createBiliSumClient() }
+    single { BiliSumApi(get(), get()) }
     single { ThemeController(get()) }
     single { MockController(get()) }
     single { StorageManager(get()) }

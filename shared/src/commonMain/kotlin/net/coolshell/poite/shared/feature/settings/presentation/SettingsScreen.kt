@@ -54,6 +54,7 @@ import net.coolshell.poite.shared.core.theme.ThemeMode
 import net.coolshell.poite.shared.core.theme.parseHexColor
 import net.coolshell.poite.shared.core.ui.AppHeader
 import net.coolshell.poite.shared.core.ui.NetworkImage
+import net.coolshell.poite.shared.feature.summary.presentation.ConnectionSettings
 import net.coolshell.poite.shared.feature.theme.data.ThemePackRepository
 import net.coolshell.poite.shared.generated.resources.Res
 import net.coolshell.poite.shared.generated.resources.mock_network
@@ -104,15 +105,17 @@ fun SettingsScreen() {
 
     LaunchedEffect(Unit) { packRepository.loadSummariesAsync() }
 
-    Scaffold(topBar = { AppHeader() }) { padding ->
+    Scaffold(topBar = { AppHeader(title = "设置") }) { padding ->
         Column(
             modifier = Modifier
                 .background(MaterialTheme.colorScheme.background)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(padding)
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 120.dp),
         ) {
+            ConnectionSettings()
             SettingsGroup(label = stringResource(Res.string.settings_appearance)) {
                 SegmentedSelector(
                     options = ThemeMode.entries.map { it to stringResource(it.labelRes()) },
