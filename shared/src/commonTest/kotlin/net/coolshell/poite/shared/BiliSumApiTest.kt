@@ -5,9 +5,12 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import io.ktor.http.content.OutgoingContent
 import kotlinx.coroutines.test.runTest
+import io.ktor.utils.io.toByteArray
 import net.coolshell.poite.shared.core.cache.SettingsKvStore
 import net.coolshell.poite.shared.feature.summary.data.BiliSumApi
 import net.coolshell.poite.shared.feature.summary.data.BiliSumSettings
@@ -41,7 +44,10 @@ class BiliSumApiTest {
     }
 
     @Test fun probeParsesMultiPartAndCollection() = runTest {
-        val result = api("""{"video":{"video_id":"v1","title":"合集内视频"},"cached":true,"requires_selection":true,"pages":[{"page":1,"title":"第一集","duration":12.5}],"collection":{"collection_id":"c1","title":"系列合集","item_count":3}}""") {}.probe("BV1test")
+        val result = api("""{"video":{"video_id":"v1","title":"合集内视频"},"cached":true,"requires_selection":true,"pages":[{"page":1,"title":"第一集","duration":12.5}],"collection":{"collection_id":"c1","title":"系列合集","item_count":3}}""") { request ->
+            assertEquals(HttpMethod.Post, request.method)
+            assertEquals("""{"url":"BV1test"}""", (request.body as OutgoingContent.ByteArrayContent).bytes().decodeToString())
+        }.probe("BV1test")
         assertEquals(1, result.pages.single().page)
         assertEquals("c1", result.collection?.id)
     }

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -26,7 +27,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,9 +46,20 @@ fun LibraryScreen(onOpenVideo: (String) -> Unit, onAdd: () -> Unit, onSettings: 
     val settings = koinInject<net.coolshell.poite.shared.feature.summary.data.BiliSumSettings>()
     val configured by settings.state.collectAsState()
     val state = rememberLibraryState(api)
+    val listState = rememberLazyListState()
+    val shouldLoadMore by remember {
+        derivedStateOf {
+            val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            last >= listState.layoutInfo.totalItemsCount - 3
+        }
+    }
+    LaunchedEffect(shouldLoadMore, state.hasMore, state.loadingMore) {
+        if (shouldLoadMore && state.hasMore && !state.loadingMore) state.loadMore()
+    }
     androidx.compose.material3.Scaffold(topBar = { AppHeader(title = "视频库") }) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
+            state = listState,
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 120.dp),
         ) {
             item {
@@ -116,6 +131,14 @@ fun LibraryScreen(onOpenVideo: (String) -> Unit, onAdd: () -> Unit, onSettings: 
                     }
                 }
                 else -> items(state.videos, key = { it.id }) { video -> VideoListItem(video) { onOpenVideo(video.id) } }
+            }
+            if (state.hasMore) item {
+                TextButton(onClick = state.loadMore, enabled = !state.loadingMore, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (state.loadingMore) "正在加载下一页…" else "加载更多")
+                }
+            }
+            if (state.error != null && state.library != null) item {
+                Text(state.error, color = MaterialTheme.colorScheme.error)
             }
         }
     }

@@ -14,8 +14,10 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.client.call.body
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
+import io.ktor.http.HttpMethod
 import io.ktor.http.isSuccess
 import io.ktor.http.takeFrom
+import io.ktor.http.content.TextContent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -87,12 +89,13 @@ class BiliSumApi(
     private val client: HttpClient,
     private val settings: BiliSumSettings,
 ) {
-    private suspend fun request(path: String, builder: HttpRequestBuilder.() -> Unit = {}): String {
+    private suspend fun request(path: String, method: HttpMethod = HttpMethod.Get, builder: HttpRequestBuilder.() -> Unit = {}): String {
         val config = settings.state.value
         if (!config.configured) throw ConnectionException("请先在设置页配置 bilisum 服务地址")
         return try {
             val response = client.request(HttpRequestBuilder().apply {
                 url.takeFrom("${config.serverUrl}/api/v1/$path")
+                this.method = method
                 if (config.token.isNotBlank()) header("Authorization", "Bearer ${config.token}")
                 builder()
             })
@@ -100,7 +103,7 @@ class BiliSumApi(
             if (!response.status.isSuccess()) {
                 val message = when (response.status.value) {
                     401, 403 -> "访问密钥无效，请在设置页检查访问密钥"
-                    404 -> "服务不支持此功能，请检查服务地址或升级 bilisum 服务"
+                    404 -> "视频链接无法解析，请检查链接是否有效"
                     else -> "请求失败（${response.status.value}），请稍后重试"
                 }
                 throw ConnectionException(message)
@@ -137,18 +140,18 @@ class BiliSumApi(
     suspend fun task(id: String): TaskDetail = decode(request("tasks/$id"))
     suspend fun progress(id: String): TaskProgress = decode(request("tasks/$id/progress"))
     suspend fun collection(id: String): VideoCollection = decode(request("videos/collections/$id"))
-    suspend fun probe(url: String): ProbeResponse = decode(request("videos/probe") {
+    suspend fun probe(url: String): ProbeResponse = decode(request("videos/probe", HttpMethod.Post) {
                 contentType(ContentType.Application.Json)
-                setBody(json.encodeToString(ProbeRequest.serializer(), ProbeRequest(url)))
+                        setBody(TextContent(json.encodeToString(ProbeRequest.serializer(), ProbeRequest(url)), ContentType.Application.Json))
     })
-    suspend fun createTask(videoId: String, pageNumber: Int?): TaskDetail = decode(request("videos/$videoId/tasks") {
+    suspend fun createTask(videoId: String, pageNumber: Int?): TaskDetail = decode(request("videos/$videoId/tasks", HttpMethod.Post) {
         contentType(ContentType.Application.Json)
-        setBody(json.encodeToString(TaskCreateRequest.serializer(), TaskCreateRequest(pageNumber)))
+        setBody(TextContent(json.encodeToString(TaskCreateRequest.serializer(), TaskCreateRequest(pageNumber)), ContentType.Application.Json))
     })
     suspend fun createBatch(videoId: String, pages: List<Int>, confirm: Boolean = false): BatchResponse =
-        decode(request("videos/$videoId/tasks/batch") {
+        decode(request("videos/$videoId/tasks/batch", HttpMethod.Post) {
             contentType(ContentType.Application.Json)
-            setBody(json.encodeToString(BatchRequest.serializer(), BatchRequest(pages, confirm)))
+            setBody(TextContent(json.encodeToString(BatchRequest.serializer(), BatchRequest(pages, confirm)), ContentType.Application.Json))
         })
 }
 

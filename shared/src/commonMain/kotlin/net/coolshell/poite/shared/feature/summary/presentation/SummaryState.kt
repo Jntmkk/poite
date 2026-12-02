@@ -61,7 +61,7 @@ fun rememberLibraryState(api: BiliSumApi): LibraryState {
     suspend fun load() {
         state = state.copy(loading = true, error = null)
         apiCall { api.library(state.query, state.filter) }
-            .onSuccess { state = state.copy(loading = false, library = it) }
+            .onSuccess { state = state.copy(loading = false, library = it, hasMore = it.hasMore) }
             .onFailure { state = state.copy(loading = false, error = it.userMessage()) }
     }
     LaunchedEffect(state.query, state.filter) {
@@ -71,8 +71,26 @@ fun rememberLibraryState(api: BiliSumApi): LibraryState {
     return LibraryState(
         loading = state.loading, library = state.library, error = state.error,
         query = state.query, filter = state.filter,
+        hasMore = state.hasMore, loadingMore = state.loadingMore,
         onQuery = { state = state.copy(query = it) },
         onFilter = { state = state.copy(filter = it) },
+        loadMore = {
+            if (state.hasMore && !state.loadingMore && !state.loading) {
+                state = state.copy(loadingMore = true, error = null)
+                scope.launch {
+                    val offset = state.library?.videos?.size ?: 0
+                    apiCall { api.library(state.query, state.filter, offset = offset) }
+                        .onSuccess {
+                            state = state.copy(
+                                loadingMore = false,
+                                library = it.copy(videos = appendPage(state.library?.videos ?: emptyList(), PageResult(it.videos, it.hasMore)) { video -> video.id }),
+                                hasMore = it.hasMore,
+                            )
+                        }
+                        .onFailure { state = state.copy(loadingMore = false, error = it.userMessage()) }
+                }
+            }
+        },
         refresh = { scope.launch { load() } },
     )
 }
@@ -83,8 +101,11 @@ data class LibraryState(
     val error: String? = null,
     val query: String = "",
     val filter: String = "",
+    val hasMore: Boolean = false,
+    val loadingMore: Boolean = false,
     val onQuery: (String) -> Unit = {},
     val onFilter: (String) -> Unit = {},
+    val loadMore: () -> Unit = {},
     val refresh: () -> Unit = {},
 ) {
     val videos get() = library?.videos ?: emptyList()
@@ -103,6 +124,8 @@ fun rememberNewSummaryState(api: BiliSumApi): NewSummaryState {
         onProbe = {
             if (state.url.isBlank()) {
                 state = state.copy(error = "请粘贴视频链接或 BV 号")
+            } else if (!state.url.trim().startsWith("http") && !state.url.trim().startsWith("BV", ignoreCase = true)) {
+                state = state.copy(error = "请输入完整的视频链接或 BV 号")
             } else if (!state.loading) {
                 state = state.copy(loading = true, error = null, conflict = null)
                 scope.launch {
@@ -118,7 +141,7 @@ fun rememberNewSummaryState(api: BiliSumApi): NewSummaryState {
         onAll = { all -> state = state.copy(selected = if (all) state.probe?.pages?.map { it.page }?.toSet() ?: emptySet() else emptySet()) },
         onConfirm = {
             state.probe?.let { probe ->
-                if (state.selected.isEmpty()) {
+                if (state.selected.isEmpty() && probe.pages.isNotEmpty()) {
                     state = state.copy(error = "至少选择一个分 P")
                 } else if (!state.loading) {
                     state = state.copy(loading = true, error = null)
