@@ -35,7 +35,7 @@ jobs:
         id: release
         uses: googleapis/release-please-action@0dfd8538845b8e92600d271a895a5372865d4062 # v5
         with:
-          release-as: ${{ steps.trigger.outputs.release_as }}
+          release-as: 1.1.0
 
       - name: Merge explicit release PR
         if: steps.trigger.outputs.auto == 'true' && steps.trigger.outputs.pending_pr != '' && steps.release.outputs.release_created != 'true'
