@@ -72,6 +72,10 @@ def main() -> int:
     sha = os.environ["GITHUB_SHA"]
     message = os.environ.get("HEAD_COMMIT_MESSAGE", "")
     pull_requests = gh("api", f"repos/{repository}/commits/{sha}/pulls")
+    pull_requests = [
+        pr for pr in pull_requests
+        if not pr.get("head", {}).get("ref", "").startswith(RELEASE_BRANCH_PREFIX)
+    ]
     level = marker_level(
         message if "*" in message or MARKER_RE.search(message) else "",
         *(pr.get("title") for pr in pull_requests),

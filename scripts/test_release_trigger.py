@@ -16,6 +16,10 @@ class ReleaseTriggerTest(unittest.TestCase):
         self.assertEqual(marker_level("feat*: add screen"), "patch")
         self.assertEqual(marker_level(None, None, "feat/new-screen-*[release=minor]"), "minor")
 
+    def test_generated_release_body_is_not_a_trigger(self):
+        body = ":robot: I have created a release *beep* *boop*"
+        self.assertIsNone(marker_level("chore: release 1.2.0 (#3)", body))
+
     def test_conventional_commit_takes_precedence(self):
         self.assertEqual(conventional_level("feat: add page [release]"), "minor")
         self.assertEqual(conventional_level("fix!: migrate settings [release]"), "major")
