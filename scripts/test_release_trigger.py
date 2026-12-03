@@ -1,6 +1,8 @@
+import os
 import unittest
+from unittest.mock import patch
 
-from release_trigger import conventional_level, marker_level, next_version, release_message
+from release_trigger import conventional_level, main, marker_level, next_version, release_message
 
 
 class ReleaseTriggerTest(unittest.TestCase):
@@ -17,8 +19,19 @@ class ReleaseTriggerTest(unittest.TestCase):
         self.assertEqual(marker_level(None, None, "feat/new-screen-*[release=minor]"), "minor")
 
     def test_generated_release_body_is_not_a_trigger(self):
-        body = ":robot: I have created a release *beep* *boop*"
-        self.assertIsNone(marker_level("chore: release 1.2.0 (#3)", body))
+        generated_pr = {
+            "title": "chore: release 1.2.0",
+            "body": ":robot: I have created a release *beep* *boop*",
+            "head": {"ref": "release-please--branches--master--components--poite"},
+        }
+        with patch("release_trigger.gh", side_effect=[[generated_pr], []]), \
+                patch.object(os, "environ", {
+                    "GITHUB_REPOSITORY": "Jntmkk/poite",
+                    "GITHUB_SHA": "abc",
+                    "HEAD_COMMIT_MESSAGE": "chore: release 1.2.0 (#3)",
+                    "GITHUB_OUTPUT": "/dev/null",
+                }), patch("sys.argv", ["release_trigger.py"]):
+            self.assertEqual(main(), 0)
 
     def test_conventional_commit_takes_precedence(self):
         self.assertEqual(conventional_level("feat: add page [release]"), "minor")
